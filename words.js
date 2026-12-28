@@ -50,7 +50,8 @@ const WT={ho:['h'],hai:['h'],caffe:['dbl','end'],acqua:['qu','dbl'],voglio:['gli
 
 // id | po włosku | temat | po polsku | czytaj | skojarzenie | zwariowana wersja | 2 zdania. Kolejność = kolejność nauki. * = drobne słówko, pytane tylko w zdaniu
 const CAT={v:'Czasowniki',p:'Pytania',z:'Do zdań',o:'Na co dzień'};
-const WORDS=`ho|ho|v|mam|o|*O!* Mam! Złowiłam but.|*O!* Mam! Cały sklep z butami na jednej wędce.|Ho un amico.|Mam przyjaciela.|Ho tempo oggi.|Mam dzisiaj czas.
+const rows=t=>t.split('\n').map(l=>{const f=l.split('|');return{id:f[0].replace('*',''),en:f[1],cat:CAT[f[2]],pl:f[3],say:f[4],mn:f[5],wild:f[6],s:[[f[7],f[8]],[f[9],f[10]]],gram:f[0].endsWith('*')}});
+const WORDS=rows(`ho|ho|v|mam|o|*O!* Mam! Złowiłam but.|*O!* Mam! Cały sklep z butami na jednej wędce.|Ho un amico.|Mam przyjaciela.|Ho tempo oggi.|Mam dzisiaj czas.
 un*|un|z|jeden, jakiś|un|*UN*OSI się jeden balon.|Jeden balon *UN*OSI całą szkołę razem z dyrektorem.|Ho un caffè.|Mam kawę.|Voglio un amico.|Chcę mieć przyjaciela.
 caffe|caffè|o|kawa|kaf-FE|Kawa wylała się na *KAFE*LKI.|*KAFE*LKI wypiły kawę i całą noc nie śpią.|Hai un caffè?|Masz kawę?|Voglio mangiare un caffè!|Chcę zjeść kawę!
 non|non|z|nie|non|Ryba na rowerze? *NON*SENS! Nie!|Ryba wygrywa Tour de Pologne. *NON*SENS! Nie, nie, nie!|Non sono un caffè!|Nie jestem kawą!|Non ho tempo.|Nie mam czasu.
@@ -79,7 +80,7 @@ so|so|v|wiem|so|*SO*WA wie wszystko.|*SO*WA wie wszystko, nawet gdzie jest druga
 perche|perché|p|dlaczego, bo|per-KE|*PER*ŁY w *KE*CZUPIE? Dlaczego?!|Królowa je *PER*ŁY w *KE*CZUPIE. Dlaczego?!|Perché non hai tempo?|Dlaczego nie masz czasu?|Non so perché.|Nie wiem dlaczego.
 come|come|p|jak|KO-me|Jak leci, *KOME*TO?|„Jak leci?”, pytasz *KOMET*Ę, a ona już jest na Marsie.|Com'è il caffè?|Jaka jest kawa?|Non so come.|Nie wiem jak.
 bene|bene|o|dobrze|BE-ne|*BENE*K ma się dobrze.|*BENE*K ma się tak dobrze, że leżak prosi o urlop.|Non capisco bene.|Nie rozumiem dobrze.|Bene, vado!|Dobrze, idę!
-capisco|capisco|v|rozumiem|ka-PI-sko|„*KAPISZ*?” „Rozumiem!”|„*KAPISZ*?”, pyta kot. „Rozumiem!”, piszczy mysz i zabiera mu kapelusz.|Non capisco.|Nie rozumiem.|Adesso capisco!|Teraz rozumiem!`.split('\n').map(l=>{const f=l.split('|');return{id:f[0].replace('*',''),en:f[1],cat:CAT[f[2]],pl:f[3],say:f[4],mn:f[5],wild:f[6],s:[[f[7],f[8]],[f[9],f[10]]],gram:f[0].endsWith('*')}});
+capisco|capisco|v|rozumiem|ka-PI-sko|„*KAPISZ*?” „Rozumiem!”|„*KAPISZ*?”, pyta kot. „Rozumiem!”, piszczy mysz i zabiera mu kapelusz.|Non capisco.|Nie rozumiem.|Adesso capisco!|Teraz rozumiem!`);
 
 // Dodatkowe zdania do powtórek. Tylko słowa z apki.
 const EXTRA=`Dove vado?|Dokąd idę?
@@ -111,4 +112,3 @@ Non so chi è.|Nie wiem, kto to jest.
 Non so cosa mangiare.|Nie wiem, co jeść.
 Voglio mangiare bene.|Chcę dobrze zjeść.
 Oggi voglio mangiare a casa.|Dzisiaj chcę jeść w domu.`.split('\n').map(l=>l.split('|'));
-const ALLS=[...new Map([...WORDS.flatMap(w=>w.s),...EXTRA].map(s=>[s[0],s])).values()];

@@ -1,4 +1,5 @@
 {
+const ALLS=[...new Map([...WORDS.flatMap(w=>w.s),...EXTRA].map(s=>[s[0],s])).values()];
 const $=i=>document.getElementById(i),app=$('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const mark=s=>esc(s).replace(/\*(.+?)\*/g,'<b style="color:var(--word)">$1</b>');
@@ -22,9 +23,9 @@ const fresh=()=>WORDS.filter(w=>!rec(w.id).L);
 // ---------- zdania: wymowa, obrazki i „dlaczego” ----------
 // Skrócone i odmienione formy prowadzą do słowa z obrazkiem.
 const plain=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').trim();
-const FORM={una:'un',questa:'questo',"dov'":'dove',"cos'":'cosa',"com'":'come'};
-const FSAY={una:'U-na',questa:'KŁE-sta',"dov'":'dow',"cos'":'kos',"com'":'kom',"l'":'l'};
-const MASC=['caffe','amico','tempo'];
+const FORM={e:'and',mia:'mio',buona:'buono',bella:'bello',una:'un',questa:'questo',"dov'":'dove',"cos'":'cosa',"com'":'come'};
+const FSAY={mia:'MI-a',buona:'BŁO-na',bella:'BEL-la',una:'U-na',questa:'KŁE-sta',"dov'":'dow',"cos'":'kos',"com'":'kom',"l'":'l'};
+const MASC=['caffe','amico','tempo','lavoro','giorno','italiano'],NOUN=[...MASC,'casa','acqua','notte','donna'];
 // Dzieli zdanie na słowa. „Dov'è” to dwa słowa sklejone apostrofem.
 const toks=s=>{const a=s.replace(/’/g,"'").replace(/[.?!]/g,'').replace(/'/g,"' ").split(' ').filter(Boolean);
   return a.map((x,i)=>{const c=x.endsWith(',')?',':'',t=x.replace(',',''),l=t.toLowerCase(),nx=plain((a[i+1]||'').replace(',',''));
@@ -36,18 +37,18 @@ const pron=s=>{const a=toks(s);return join(a,(x,i)=>GSAY[x.l]||tsay(x,a[i-1]))};
 function tiles(s){
   const a=toks(s[0]);
   return a.map((x,i)=>{
-    const w=W[x.id],p=a[i-1],n=a[i+1],inf=n?.id==='mangiare',nw=n&&W[n.id];
-    const why={un:x.l==='una'?`„${n?.t}” jest rodzaju żeńskiego, więc mówisz „una”, a nie „un”.`:`„${n?.t}” jest rodzaju męskiego, więc mówisz „un”. Przy słowach żeńskich byłoby „una”, np. una casa.`,
-      il:x.glue?`Przed samogłoską „il” skraca się do „l’” i skleja ze słowem: l’${n?.t}.`:`Chodzi o konkretną rzecz, a „${n?.t}” jest rodzaju męskiego. Dlatego „il”. Po polsku tego słówka nie ma.`,
-      la:x.glue?`Przed samogłoską „la” skraca się do „l’” i skleja ze słowem: l’${n?.t}.`:`Chodzi o konkretną rzecz, a „${n?.t}” jest rodzaju żeńskiego. Dlatego „la”. Po polsku tego słówka nie ma.`,
+    const w=W[x.id],p=a[i-1],n=a[i+1],inf=['mangiare','fare'].includes(n?.id),h=a.slice(i+1).find(y=>NOUN.includes(y.id))||n;
+    const why={un:x.l==='una'?`„${h?.t}” jest rodzaju żeńskiego, więc mówisz „una”, a nie „un”.`:`„${h?.t}” jest rodzaju męskiego, więc mówisz „un”. Przy słowach żeńskich byłoby „una”, np. una casa.`,
+      il:x.glue?`Przed samogłoską „il” skraca się do „l’” i skleja ze słowem: l’${n?.t}.`:`Chodzi o konkretną rzecz, a „${h?.t}” jest rodzaju męskiego. Dlatego „il”. Po polsku tego słówka nie ma.`,
+      la:x.glue?`Przed samogłoską „la” skraca się do „l’” i skleja ze słowem: l’${n?.t}.`:`Chodzi o konkretną rzecz, a „${h?.t}” jest rodzaju żeńskiego. Dlatego „la”. Po polsku tego słówka nie ma.`,
       e:'„È” znaczy „jest”. Po polsku czasem to pomijasz, po włosku nigdy. Kreska nad literą jest ważna, bo samo „e” znaczy „i”.',
       sono:s[1].includes('jestem')?'„Sono” to jedno słowo na całe „ja jestem”. Nie musisz dodawać „ja”.':'',
       ho:'Końcówka mówi, kto coś robi: ho to „ja mam”, hai to „ty masz”. Nie musisz dodawać „ja”.',
       hai:'Końcówka mówi, kto coś robi: hai to „ty masz”, ho to „ja mam”.'+(s[0].endsWith('?')?' Pytanie robisz samym głosem, bez słówka „czy”.':''),
       non:inf?'„Non” i czasownik w formie „jeść” to zakaz: nie jedz!':'„Non” stawiasz tuż przed czasownikiem, tak jak polskie „nie”.',
-      a:n?.id==='casa'?'„A casa” znaczy i „do domu”, i „w domu”. Nie dajesz tu „la”.':'Po „vado” wstawiasz „a”, gdy mówisz, co idziesz robić.',
-      voglio:inf?'Po „voglio” drugi czasownik zostaje w zwykłej formie, tak jak po polsku: chcę jeść.':'',
-      posso:inf?'Po „posso” drugi czasownik zostaje w zwykłej formie, tak jak po polsku: mogę jeść.':'',
+      a:n?.id==='casa'?'„A casa” znaczy i „do domu”, i „w domu”. Nie dajesz tu „la”.':`Po „${p?.t.toLowerCase()}” wstawiasz „a”, gdy mówisz, co idziesz robić.`,
+      voglio:inf?'Po „voglio” drugi czasownik zostaje w zwykłej formie, tak jak po polsku po „chcę”.':'',
+      posso:inf?'Po „posso” drugi czasownik zostaje w zwykłej formie, tak jak po polsku po „mogę”.':'',
       dove:x.glue?'„Dove è” skleja się w „dov’è”, bo tak łatwiej to powiedzieć.':'',
       cosa:x.glue?'„Cosa è” skleja się w „cos’è”.':'',
       come:x.glue?'„Come è” skleja się w „com’è”.':'',
@@ -55,6 +56,20 @@ function tiles(s){
       perche:'„Perché” znaczy i „dlaczego”, i „bo”. W pytaniu to „dlaczego”.',
       tempo:'„Tempo” znaczy „czas”, ale też „pogoda”.',
       caffe:'„Caffè” to kawa, ale też kawiarnia.',
+      and:'„E” bez kreski znaczy „i”. „È” z kreską znaczy „jest”.',
+      sei:'„Sei” to jedno słowo na całe „ty jesteś”. Nie musisz dodawać „ty”.',
+      vuoi:'Końcówka mówi, kto coś robi: vuoi to „ty chcesz”, voglio to „ja chcę”.',
+      puoi:'Końcówka mówi, kto coś robi: puoi to „ty możesz”, posso to „ja mogę”.',
+      parlo:n?.id==='italiano'?'Mówisz „parlo italiano”, bez „po” i bez „il”.':'„Parlo” znaczy i „mówię”, i „rozmawiam”.',
+      mio:(x.l==='mia'?`„${h?.t}” jest rodzaju żeńskiego, więc „mio” zmienia się w „mia”. `:'')+`Przed „${x.l}” Włosi dodają jeszcze „${x.l==='mia'?'la':'il'}”.`,
+      buono:x.l==='buona'?'Przy słowie rodzaju żeńskiego „buono” zmienia się w „buona”.':'Przy słowie rodzaju żeńskiego powiesz „buona”.',
+      bello:x.l==='bella'?'Przy słowie rodzaju żeńskiego albo o kobiecie „bello” zmienia się w „bella”.':'Przy słowie rodzaju żeńskiego powiesz „bella”.',
+      molto:NOUN.includes(n?.id)?'Przed rzeczą „molto” znaczy „dużo”.':'„Molto” znaczy tu „bardzo”.',
+      niente:p&&a.some(y=>y.id==='non')?'Mówisz „non” i „niente” razem, tak jak po polsku: nie mam nic.':'',
+      piu:a.some(y=>y.id==='non')?'„Non… più” znaczy „już nie”.':'',
+      lavoro:'„Lavoro” to „praca”, ale też „pracuję”.',
+      prego:'„Prego” mówisz też, gdy ktoś Ci dziękuje. Wtedy znaczy „nie ma za co”.',
+      ciao:'„Ciao” mówisz na powitanie i na pożegnanie, do osób, które dobrze znasz.',
       con:'„Con” znaczy „z”, gdy jesteś z kimś albo coś jest z dodatkiem.'}[x.id]||'';
     return{k:x.id,en:x.t,say:tsay(x),voice:x.glue?x.t+n.t:x.t,pl:w.pl,mn:rec(x.id).own?esc(rec(x.id).own):mark(w.mn),why,c:x.c,glue:x.glue};
   });
