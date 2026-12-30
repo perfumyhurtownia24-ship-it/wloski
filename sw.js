@@ -1,5 +1,5 @@
 // Najpierw internet (żeby nowe słowa były od razu), a bez internetu kopia z telefonu.
-const C='wloski-2',F=['./','index.html','draw.js','words.js','words2.js','app.js','manifest.webmanifest','icon-180.png','icon-192.png',...['baloo-2-latin-700','baloo-2-latin-ext-700','nunito-latin-400','nunito-latin-700','nunito-latin-ext-400','nunito-latin-ext-700'].map(x=>`fonts/${x}-normal.woff2`)];
+const C='wloski-3',F=['./','index.html','draw.js','words.js','words2.js','blocks.js','app.js','manifest.webmanifest','icon-180.png','icon-192.png',...['baloo-2-latin-700','baloo-2-latin-ext-700','nunito-latin-400','nunito-latin-700','nunito-latin-ext-400','nunito-latin-ext-700'].map(x=>`fonts/${x}-normal.woff2`)];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('wloski-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

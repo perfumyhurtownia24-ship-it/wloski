@@ -44,9 +44,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .head h1{font-size:clamp(26px,8vw,32px)}
-.burger{flex:none;width:52px;min-height:48px;padding:0;font-size:24px;line-height:1}.sp{flex:1}
+.burger{flex:none;margin-left:auto;width:52px;min-height:48px;padding:0;font-size:24px;line-height:1}.sp{flex:1}
 #menu{padding:18px}#menu>div{display:grid;gap:10px}#menu [aria-current=page]{background:var(--red);color:#fff;border-color:var(--red)}#menu p:empty{display:none}
 .note{margin-top:14px;display:grid;gap:10px}
+.lay,.pool{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.lay{min-height:76px;align-items:center;padding:12px;border:2px dashed var(--soft);border-radius:14px}
+.lay button,.pool button{font-size:20px;padding:10px 16px}.lay button{background:var(--bg)}.lay .off{border-color:var(--red);color:var(--word)}.pool button:disabled{opacity:.25}
 </style></head><body>
 <main id="app"><h1>Włoski z obrazkiem</h1><p>Wczytuję…</p></main>
 <dialog id="menu" aria-label="Menu"><div><button data-v="home">Nauka</button><button data-v="drill">Ćwiczenia</button><button data-v="words">Słowa</button><hr><button data-a="backup">Zapisz kopię</button><button data-a="restore">Wczytaj kopię</button><p id="minfo" class="box good" role="status"></p><button class="quiet" data-a="mclose">Zamknij</button></div></dialog>
@@ -55,5 +57,6 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <script src="draw.js"></script>
 <script src="words.js"></script>
 <script src="words2.js"></script>
+<script src="blocks.js"></script>
 <script src="app.js"></script>
 </body></html>

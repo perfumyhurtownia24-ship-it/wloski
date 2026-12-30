@@ -93,7 +93,7 @@ const voice='<p id="voice" class="soft" aria-live="polite"></p>';
 
 // ---------- zdanie z miniaturkami ----------
 const lipsTip=id=>{const k=WT[id]||[];return k.length?`<div class="tips">${k.map(x=>`<details><summary>Jak czytać: ${TIPS[x][0]}</summary><p>${TIPS[x][1]}</p></details>`).join('')}</div>`:''};
-const thumbs=(s,bare)=>`<div class="thumbs">${tiles(s).map((x,i)=>`<button data-th="${i}" data-s="${esc(s.join('|'))}" ${bare?'data-bare="1"':''} aria-label="Powiększ obrazek${bare?'':': '+esc(x.en)}">${pic(x.k)}${bare?'':`<span lang="it">${esc(x.en)}</span>`}</button>`).join('')}</div>`;
+const thumbs=(s,bare,abc)=>`<div class="thumbs">${tiles(s).map((x,i)=>[x,i]).sort((p,q)=>abc?p[0].k.localeCompare(q[0].k):0).map(([x,i])=>`<button data-th="${i}" data-s="${esc(s.join('|'))}" ${bare?'data-bare="1"':''} aria-label="Powiększ obrazek${bare?'':': '+esc(x.en)}">${pic(x.k)}${bare?'':`<span lang="it">${esc(x.en)}</span>`}</button>`).join('')}</div>`;
 const sentence=s=>`<div class="sen"><p class="st" lang="it">${join(tiles(s),(x,i)=>`<span data-w="${i}">${esc(x.en)}</span>`)}${/[.?!]$/.exec(s[0])||''}</p><p class="how center">czytaj: ${esc(pron(s[0]))}</p><p class="center">${esc(s[1])}</p>${play(s[0])}${thumbs(s)}</div>`;
 function zoom(b){
   const s=b.dataset.s.split('|'),x=tiles(s)[+b.dataset.th],sen=b.closest('.sen')||b.closest('.card');
@@ -110,14 +110,15 @@ const near=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i
 const sent=t=>t.s||W[t.id].s[t.n||0];
 // Do powtórek: dowolne zdanie z tym słowem, w którym znasz już wszystkie słowa, inne niż ostatnio.
 function vary(id){
-  const r=rec(id),ok=ALLS.filter(s=>{const t=toks(s[0]).map(x=>x.id);return t.includes(id)&&t.every(k=>k===id||rec(k).L>0)}),l=ok.filter(s=>s[0]!==r.ls);
+  const r=rec(id),ok=ALLS.filter(s=>{const t=toks(s[0]).map(x=>x.id);return t.length>1&&t.includes(id)&&t.every(k=>k===id||rec(k).L>0)}),l=ok.filter(s=>s[0]!==r.ls);
   return l.length?l[Math.floor(Math.random()*l.length)]:ok[0]||W[id].s[0];
 }
 // Które słowo znika ze zdania w ćwiczeniu z luką.
 const gapAt=t=>toks(sent(t)[0]).find(x=>x.id===t.id);
+const whole=t=>t.k==='build'||t.k==='blocks';
 function check(text,t){
   const w=W[t.id],raw=norm(text);
-  if(t.k!=='build'){
+  if(!whole(t)){
     const g=t.k==='gap'?gapAt(t):null,goal=norm(g?g.l:w.en)[0],has=raw.includes(goal)||raw.includes(goal+"'")||raw.includes(goal.replace("'",''))||(g?.glue&&raw.includes(norm(w.en)[0]));
     const show=g?g.l:w.en;
     if(has)return{ok:true,msg:/[àèéìòù]/.test(show)&&!exact(text).includes(show)?`Dobrze. Zapamiętaj tylko kreskę: ${show}.`:''};
@@ -144,13 +145,14 @@ const kind=w=>w.gram?'gap':'recall';
 // Jeden dzień = jedna lekcja, zapisana razem z postępami. Kolejność: zaległe (p:'o'), powtórki na dzisiaj (p:'t'), nowe słowa (p:'n').
 // Niezrobione powtórki przechodzą na następny dzień jako zaległe. Dopóki są zaległe, następna lekcja się nie układa.
 const MAXREV=15;
-const saved=()=>{try{const p=JSON.parse(D._lesson?.j||'null');return p&&p.q.every(t=>W[t.id]&&['intro','recall','gap','build'].includes(t.k)&&(!t.s||toks(t.s[0]).every(x=>W[x.id])&&toks(t.s[0]).some(x=>x.id===t.id)))?{...p,q:p.q.map(t=>t.p?t:{...t,p:t.g?'t':'n'})}:null}catch{return null}};
+const saved=()=>{try{const p=JSON.parse(D._lesson?.j||'null');return p&&p.q.every(t=>W[t.id]&&['intro','recall','gap','build','blocks'].includes(t.k)&&(!t.s||toks(t.s[0]).every(x=>W[x.id])&&toks(t.s[0]).some(x=>x.id===t.id)))?{...p,q:p.q.map(t=>({...t,p:t.p||(t.g?'t':'n'),k:t.k==='intro'||t.w?t.k:'blocks'}))}:null}catch{return null}};
 const keep=()=>{if(S&&!S.ex&&!S.isTest)save('_lesson',{j:JSON.stringify({q:S.q.slice(S.i),n:S.i+(S.n||0),d:S.d,good:S.good,hard:S.hard})})};
 const left=(q,p)=>new Set(q.filter(t=>t.p===p&&(p==='n'?!rec(t.id).L:t.g)).map(t=>t.id)).size;
+// Cała nauka to klocki: nowe słowa dwa razy (z obrazkami i bez), potem powtórki.
 function newTasks(l){
-  const q=[],re=w=>q.push({id:w.id,k:kind(w),n:0,x:1,p:'n'});
+  const q=[],re=w=>q.push({id:w.id,k:'blocks',s:w.s[0],x:1,p:'n'});
   l.forEach((w,i)=>{q.push({id:w.id,k:'intro',p:'n'});if(i)re(l[i-1])});if(l.length)re(l[l.length-1]);
-  l.forEach(w=>q.push({id:w.id,k:'gap',n:w.gram?1:0,p:'n'}));return q;
+  l.forEach(w=>q.push({id:w.id,k:'blocks',s:vary(w.id),p:'n'}));return q;
 }
 function plan(){
   const p=saved();if(p&&p.d===today())return p;
@@ -158,7 +160,7 @@ function plan(){
   if(!left(old,'o')){
     old=[...old,...now_.map(t=>({...t,p:'o'}))];
     const has=new Set(q.map(t=>t.id));
-    now_=due().filter(w=>!has.has(w.id)).slice(0,MAXREV).map(w=>({id:w.id,k:w.gram?'gap':rec(w.id).L===4?'recall':'build',s:vary(w.id),g:1,p:'t'}));
+    now_=due().filter(w=>!has.has(w.id)).slice(0,MAXREV).map(w=>({id:w.id,k:'blocks',s:vary(w.id),g:1,p:'t'}));
   }
   const has=new Set(nw.map(t=>t.id)),want=(left(now_,'t')>10?2:NEW)-dayNew()-left(nw,'n');
   nw=[...nw,...newTasks(fresh().filter(w=>!has.has(w.id)).slice(0,Math.max(0,want)))];
@@ -169,26 +171,91 @@ function start(extra){
   if(!p.q.length)return;begin(p.q);Object.assign(S,{d:p.d,n:extra?0:p.n||0,good:extra?[]:p.good||[],hard:extra?[]:p.hard||[]});keep();draw();
 }
 const test=()=>begin(learned().map(w=>[Math.random(),w]).sort((a,b)=>a[0]-b[0]).map(x=>({id:x[1].id,k:kind(x[1]),s:vary(x[1].id),test:1})));
-// Ćwiczenia: losowe poznane słowo, trudniejsze częściej, co czwarte pytanie to całe zdanie.
-function drawOne(n,last){
-  const all=learned(),l=all.length>1?all.filter(w=>w.id!==last):all,wt=w=>1+2*Math.min(4,(rec(w.id).miss||0)+(rec(w.id).lapses||0));
-  let r=Math.random()*l.reduce((a,w)=>a+wt(w),0);const w=l.find(w=>(r-=wt(w))<0)||l[0];
-  return{id:w.id,ex:1,k:n%4===3&&!w.gram?'build':kind(w),s:vary(w.id)};
+// ---------- klocki ----------
+const mix=l=>l.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+// Klocek to słowo między spacjami, więc „dov’è” i „l’amico” są jednym klockiem.
+const wordsOf=s=>s.replace(/[.?!,]/g,'').toLowerCase().split(' ');
+const idsOf=s=>toks(s).map(x=>x.id);
+const know=k=>rec(k).L>0;
+// Dokłada 1-2 klocki dla zmyłki. Bez drobnych słówek, które też mogłyby pasować.
+function setBlocks(t){
+  const a=wordsOf(sent(t)[0]),ids=idsOf(sent(t)[0]),no=['il','la','un','a','and','ma','si','adesso','oggi','qui','sempre','anche','ancora','molto','bene','ciao','grazie','prego','piu','tutto','niente','bello','buono','mio'];
+  const pool=mix(learned().filter(w=>!ids.includes(w.id)&&!no.includes(w.id))),verb=pool.filter(w=>w.cat==='Czasowniki'||w.cat==='Pytania'),thing=pool.filter(w=>!verb.includes(w));
+  const add=[verb[0]||thing[0],a.length>4?thing[0]:null].filter((x,i,l)=>x&&l.indexOf(x)===i).map(w=>w.en);
+  let b=mix([...a,...add]);for(let i=0;i<9&&a.length>1&&b.slice(0,a.length).join()===a.join();i++)b=mix(b);
+  S.bl=b;S.pick=[];S.bad=-1;S.of=S.i;
 }
-function practice(){begin([drawOne(0)]);S.ex=1;draw()}
+// Pisanie z pamięci wypada losowo co czwarte albo piąte ułożone zdanie. Licznik przechodzi między lekcjami.
+const gapLen=()=>4+Math.floor(Math.random()*2);
+function writeNow(){const n=(D._write?.n||gapLen())-1;save('_write',{n:n||gapLen()});return!n}
+const easy=t=>t.k==='blocks'&&(t.g?rec(t.id).L<=1:t.p==='n'&&!!t.x);
+const blockBtn=(i,at)=>`<button lang="it" data-${at===undefined?'b':'u'}="${at===undefined?i:at}" class="${at!==undefined&&at===S.bad?'off':''}" ${at===undefined&&S.pick.includes(i)?'disabled':''}>${esc(S.bl[i])}</button>`;
+const layHtml=()=>S.pick.map((i,n)=>blockBtn(i,n)).join('')||'<span class="soft">Tu pojawi się zdanie</span>';
+const poolHtml=()=>S.bl.map((_,i)=>blockBtn(i)).join('');
+function paint(){$('lay').innerHTML=layHtml();$('pool').innerHTML=poolHtml();$('fb').innerHTML=S.st==='wrong'?`<div class="box bad"><p>${esc(S.msg)}</p></div>`:''}
+const small=(s,n)=>wordsOf(s).slice(0,n).join(' ');
+function checkBlocks(t){
+  const goal=sent(t)[0],a=wordsOf(goal),got=S.pick.map(i=>S.bl[i]),r=check(got.join(' '),t);
+  if(r.ok)return r;
+  const i=got.findIndex((x,n)=>x!==a[n]);S.bad=i;
+  if(i<0)return{ok:false,msg:'Na razie dobrze. Dołóż jeszcze coś.'};
+  const x=got[i];
+  if(!a.includes(x))return{ok:false,msg:`„${x}” znaczy „${idsOf(x).map(k=>W[k]?.pl).join(' + ')}”. Tu nie pasuje.`};
+  if(a[i]==='non')return{ok:false,msg:'Tuż przed czasownikiem brakuje „nie”.'};
+  if(i===0&&goal.endsWith('?')&&W[idsOf(a[0])[0]].cat==='Pytania')return{ok:false,msg:'To pytanie. Zacznij od słowa, którym pytasz.'};
+  return{ok:false,msg:i?`Początek „${small(goal,i)}” jest dobry. „${x}” pasuje gdzie indziej.`:`„${x}” pasuje dalej, nie na początku.`};
+}
+// ---------- ćwiczenia: każde zadanie inne ----------
+const VERBS=WORDS.filter(w=>w.cat==='Czasowniki'&&w.id!=='e').map(w=>w.id);
+const TYPES=['blocks','change','blocks','change','blocks','other'];
+const pickW=(l,wt)=>{let r=Math.random()*l.reduce((a,x)=>a+wt(x),0);return l.find(x=>(r-=wt(x))<0)||l[0]};
+const soft=(l,f)=>{const x=l.filter(f);return x.length?x:l};
+// Ostatnie słowa i zdania są zapisane, żeby po przerwie nie zaczynać od tych samych.
+function nextTask(){
+  const m={w:[],s:[],...(D._mix?.m||{})},all=learned(),lastT=m.t,lastS=m.s[m.s.length-1]||'',lastV=idsOf(lastS).filter(k=>VERBS.includes(k)),lastC=W[m.w[m.w.length-1]]?.cat;
+  const known=ALLS.filter(s=>idsOf(s[0]).every(know)),old=m.w.slice(-Math.min(8,Math.floor(all.length/2)));
+  const busy=x=>idsOf(x).some(k=>lastV.includes(k)),age=x=>m.s.lastIndexOf(x);
+  const hard=w=>1+Math.min(4,(rec(w.id).miss||0)+(rec(w.id).lapses||0));
+  // zdanie z tym słowem: najpierw nieużywane, z innym czasownikiem niż przed chwilą
+  const sentFor=id=>{let l=known.filter(s=>idsOf(s[0]).includes(id));l=soft(l,s=>!busy(s[0]));l=soft(l,s=>age(s[0])<0);return l.map(s=>[age(s[0])+Math.random()*.5,s]).sort((a,b)=>a[0]-b[0])[0]?.[1]};
+  const word=ok=>pickW(soft(soft(all.filter(ok),w=>!old.includes(w.id)),w=>w.cat!==lastC),hard);
+  const inS=w=>known.some(s=>idsOf(s[0]).length>2&&idsOf(s[0]).includes(w.id));
+  // próbuje kilku słów i bierze zdanie, którego nie było najdłużej
+  const fresh_=()=>{let best=null;for(let i=0;i<14;i++){const w=word(inS);if(!w)return null;const s=sentFor(w.id);if(idsOf(s[0]).length<3)continue;const g=age(s[0]);if(!best||g<best.g)best={w,s,g};if(g<0)break}return best};
+  const make={
+    recall(){const w=word(w=>!w.gram);return w&&{id:w.id,k:'recall',s:W[w.id].s[0]}},
+    gap(){const b=fresh_();return b&&{id:b.w.id,k:'gap',s:b.s}},
+    blocks(){const b=fresh_();return b&&{id:b.w.id,k:'blocks',s:b.s}},
+    change(){
+      let l=TURNS.filter(t=>idsOf(t.was+' '+t.s[0]).every(know));if(!l.length)return;
+      l=soft(l,t=>!busy(t.s[0])&&!busy(t.was));l=soft(l,t=>age(t.s[0])<0);
+      const t=l.map(t=>[age(t.s[0])+Math.random()*.5,t]).sort((a,b)=>a[0]-b[0])[0][1],v=idsOf(t.s[0]);
+      return{...t,k:'blocks',id:v.find(k=>VERBS.includes(k))||v[0]}}
+  };
+  let bag=(m.bag||[]).filter(x=>TYPES.includes(x));if(!bag.length)bag=mix(TYPES);
+  let t;for(const ty of [...soft(bag,x=>x!=='other'||lastT!=='other'),'blocks','other']){t=ty==='other'?make[Math.random()<.5?'gap':'recall']()||make.recall():make[ty]();if(t){t.ty=ty;break}}
+  t=t||make.recall()||{id:all[0].id,k:kind(all[0]),s:W[all[0].id].s[0],ty:'other'};
+  if(bag.includes(t.ty))bag.splice(bag.indexOf(t.ty),1);
+  save('_mix',{m:{w:[...m.w,t.id].slice(-12),s:t.k==='recall'?m.s:[...m.s.filter(x=>x!==t.s[0]),t.s[0]].slice(-Math.max(5,Math.floor(known.length*.7))),t:t.ty,bag}});
+  return{...t,ex:1};
+}
+function practice(){begin([nextTask()]);S.ex=1;draw()}
 function begin(q){S={q,i:0,hint:0,st:'ask',msg:'',good:[],hard:[],isTest:!!q[0]?.test};typed='';live[V]=S;draw();scrollTo(0,0)}
 const later=t=>S.q.splice(Math.min(S.q.length,S.i+4),0,t);
 function finish(ok){
   const t=S.q[S.i],r=rec(t.id);
+  // w:1 to pisanie zdania zaraz po klockach. To trening, więc nie zmienia planu powtórek.
+  if(t.w){if(t.ex)(ok?S.good:S.hard).push(t.id);return}
+  if(t.k==='blocks'&&ok&&writeNow())S.q.splice(S.i+1,0,{id:t.id,k:'build',s:sent(t),w:1,p:t.p,...(t.ex?{ex:1}:{}),lead:'Teraz napisz to zdanie z pamięci'});
   if(t.ex){(ok?S.good:S.hard).push(t.id);const m=Math.max(0,(r.miss||0)+(ok&&!S.hint?-1:ok?0:1));if(m!==(r.miss||0)||t.k!=='recall')save(t.id,{...r,miss:m,ls:t.k==='recall'?r.ls||'':sent(t)[0]})}
   else if(t.test)(ok?S.good:S.hard).push(t.id);
   else if(t.g){
     if(ok){const L=S.hint?r.L:r.L+1;save(t.id,{...r,L,due:today()+(S.hint?1:IV[L]||0),ls:t.k==='recall'?r.ls||'':sent(t)[0]});S.good.push(t.id)}
-    else{save(t.id,{...r,L:Math.max(1,r.L-1),due:today()+1,lapses:(r.lapses||0)+1});S.hard.push(t.id);later({id:t.id,k:kind(W[t.id]),s:t.s,x:1,p:t.p})}
+    else{save(t.id,{...r,L:Math.max(1,r.L-1),due:today()+1,lapses:(r.lapses||0)+1});S.hard.push(t.id);later({id:t.id,k:'blocks',s:t.s,x:1,p:t.p})}
   }else if(!ok){if(!S.hard.includes(t.id))S.hard.push(t.id);later({...t})}
-  else if(t.k==='gap'&&!t.x&&!r.L){save(t.id,{...r,L:1,due:today()+1});if(!D._first)save('_first',{d:today()});save('_day',{d:today(),n:dayNew()+1});S.good.push(t.id)}
+  else if(t.k==='blocks'&&!t.x&&!r.L){save(t.id,{...r,L:1,due:today()+1});if(!D._first)save('_first',{d:today()});save('_day',{d:today(),n:dayNew()+1});S.good.push(t.id)}
 }
-function next(){if(S.ex)S.q.push(drawOne(S.i+1,S.q[S.i].id));S.i++;S.hint=0;S.st='ask';S.msg='';typed='';S.typed='';keep();draw();scrollTo(0,0)}
+function next(){if(S.ex&&S.i>=S.q.length-1)S.q.push(nextTask());S.i++;S.hint=0;S.st='ask';S.msg='';typed='';S.typed='';keep();draw();scrollTo(0,0)}
 const story=w=>{const r=rec(w.id);return`<p>${mark((r.lapses||0)>=3?w.wild:w.mn)}</p>${r.own?`<p>Twoje skojarzenie: <b>${esc(r.own)}</b></p>`:''}`};
 const wordCard=w=>`<div class="center"><p class="big" lang="it">${w.en}</p><p class="how">czytaj: ${w.say}</p><h3>${w.pl}</h3></div><div class="center">${story(w)}</div>${play(w.en)}${lipsTip(w.id)}`;
 
@@ -197,23 +264,24 @@ const burger='<button class="burger" data-a="menu" aria-label="Menu">☰</button
 const head=t=>`<div class="head"><h1>${t}</h1>${burger}</div>`;
 function learn(){
   if(S.i>=S.q.length)return done();
-  const t=S.q[S.i],w=W[t.id],s=sent(t);
+  const t=S.q[S.i],w=W[t.id],s=sent(t),bl=t.k==='blocks';
   const top=`<div class="top"><button data-a="quit">Zakończ</button>${S.ex?`<b>Dobrze: ${S.good.length} z ${S.i}</b>`:`<div class="bar" role="img" aria-label="Krok ${S.i+1+(S.n||0)} z ${S.q.length+(S.n||0)}"><i style="width:${100*(S.i+(S.n||0))/(S.q.length+(S.n||0))}%"></i></div>`}${burger}</div>`;
   if(t.k==='intro')return top+`<div class="card">${pic(w.id)}<div class="in">${wordCard(w)}<hr>${sentence(s)}${voice}<button class="main" data-a="next">Dalej</button><button class="quiet" data-a="known">Już znam to słowo</button></div></div>`;
-  const ask=t.k==='recall'?['Jak jest po włosku',w.pl+'?']:t.k==='gap'?['Jakiego słowa brakuje?',blank(s[0],t.id)]:['Napisz po włosku całe zdanie',s[1]];
-  const shown=S.st==='right'||S.st==='show',whole=t.k!=='recall';
+  const ask=t.k==='recall'?['Jak jest po włosku',w.pl+'?']:t.k==='gap'?['Jakiego słowa brakuje?',blank(s[0],t.id)]:[t.lead||(bl?'Ułóż to zdanie po włosku':'Napisz po włosku całe zdanie'),s[1]];
+  const shown=S.st==='right'||S.st==='show',whole=t.k!=='recall';if(bl&&!shown&&(S.of!==S.i||!S.bl))setBlocks(t);
   let h=top+'<div class="card">';
-  if((S.hint&&t.k!=='build'&&!shown)||(shown&&!whole))h+=pic(w.id);
+  if((S.hint&&t.k!=='build'&&!bl&&!shown)||(shown&&!whole))h+=pic(w.id);
   h+=`<div class="in">${shown&&whole?'':`<div class="center"><p class="soft">${ask[0]}</p><h2 ${t.k==='gap'?'lang="it"':''}>${esc(ask[1])}</h2>${t.k==='gap'?`<p class="soft">${esc(s[1])}</p>`:''}</div>`}`;
   if(!shown){
-    if(S.hint)h+=t.k==='build'?thumbs(s,1):`<div class="center">${story(w)}</div>`;
-    h+=`<input id="ans" aria-label="Twoja odpowiedź po włosku" lang="it" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Wpisz po włosku" value="${esc(typed)}"><div id="fb" aria-live="polite">${S.st==='wrong'?`<div class="box bad"><p>${esc(S.msg)}</p></div>`:''}</div>
+    if(S.hint&&!bl)h+=t.k==='build'?thumbs(s,1):`<div class="center">${story(w)}</div>`;
+    if(bl)h+=`${t.was?`<p class="center soft">Masz zdanie: <b lang="it">${esc(t.was)}</b></p>`:''}<div id="lay" class="lay" aria-label="Twoje zdanie">${layHtml()}</div><div id="pool" class="pool" aria-label="Klocki">${poolHtml()}</div>${easy(t)||S.hint?thumbs(s,1,1):''}`;
+    h+=`${bl?'':`<input id="ans" aria-label="Twoja odpowiedź po włosku" lang="it" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Wpisz po włosku" value="${esc(typed)}">`}<div id="fb" aria-live="polite">${S.st==='wrong'?`<div class="box bad"><p>${esc(S.msg)}</p></div>`:''}</div>
     <button class="main" data-a="check">Sprawdź</button>${S.st==='wrong'&&t.k==='build'&&typed.trim()?'<button data-a="said">Uznaj, że dobrze</button>':''}
-    <div class="row">${S.hint||t.test?'':`<button data-a="hint">${t.k==='build'?'Pokaż obrazki':'Pokaż obrazek'}</button>`}<button data-a="show" ${S.hint||t.test?'style="grid-column:1/-1"':''}>Pokaż odpowiedź</button></div>`;
+    <div class="row">${S.hint||t.test||easy(t)?'':`<button data-a="hint">${t.k==='build'||bl?'Pokaż obrazki':'Pokaż obrazek'}</button>`}<button data-a="show" ${S.hint||t.test||easy(t)?'style="grid-column:1/-1"':''}>Pokaż odpowiedź</button></div>${t.w?'<button class="quiet" data-a="skip">Pomiń pisanie</button>':''}`;
   }else{
     if(S.st==='right')h+=`<div class="box good center" aria-live="polite"><p><b>Dobrze!</b></p>${S.msg?`<p>${esc(S.msg)}</p>`:''}</div>`;
     h+=(whole?sentence(s):wordCard(w))+voice;
-    h+=S.st==='right'?'<button class="main" data-a="ok">Dalej</button>':'<p class="center soft">Pamiętałaś, zanim odsłoniłaś odpowiedź?</p><div class="row"><button data-a="no">Nie pamiętałam</button><button data-a="ok">Pamiętałam</button></div>';
+    h+=S.st==='right'?'<button class="main" data-a="ok">Dalej</button>':t.w?'<button class="main" data-a="again">Napisz jeszcze raz</button><button data-a="no">Dalej</button>':'<p class="center soft">Pamiętałaś, zanim odsłoniłaś odpowiedź?</p><div class="row"><button data-a="no">Nie pamiętałam</button><button data-a="ok">Pamiętałam</button></div>';
   }
   return h+'</div></div>';
 }
@@ -235,7 +303,7 @@ function home(){
 }
 function drill(){
   const l=learned().length;
-  return`${head('Ćwiczenia')}<div class="card"><div class="in">${l?`<p>Apka pyta o słowa, które już znasz (${l}). Ćwicz, ile chcesz. Trudne słowa wracają częściej.</p><button class="main" data-a="practice">Zacznij ćwiczyć</button>${l>=5?'<button data-a="test">Sprawdzian: ile pamiętam?</button>':''}`:'<p>Najpierw poznaj kilka słów w Nauce. Potem poćwiczysz je tutaj.</p><button class="main" data-a="tohome">Przejdź do Nauki</button>'}</div></div>`;
+  return`${head('Ćwiczenia')}<div class="card"><div class="in">${l?`<p>Układasz zdania z klocków, za każdym razem inne. Tylko ze słów, które już znasz (${l}).</p><button class="main" data-a="practice">Zacznij ćwiczyć</button>${l>=5?'<button data-a="test">Sprawdzian: ile pamiętam?</button>':''}`:'<p>Najpierw poznaj kilka słów w Nauce. Potem poćwiczysz je tutaj.</p><button class="main" data-a="tohome">Przejdź do Nauki</button>'}</div></div>`;
 }
 function words(){
   if(open){const w=W[open],r=rec(open);return`<div class="top"><button data-a="close">Wróć do listy</button><span class="sp"></span>${burger}</div><div class="card">${pic(w.id)}<div class="in">${wordCard(w)}<hr>${sentence(w.s[0])}${voice}<hr><label for="assoc"><b>Moje własne skojarzenie</b></label><input id="assoc" maxlength="200" placeholder="Np. karp w kapciach na dywanie" value="${esc(r.own||'')}"><button data-a="assoc">Zapisz skojarzenie</button><p id="saved" class="soft" aria-live="polite"></p></div></div>`}
@@ -290,6 +358,7 @@ function restore(text){
   info(n?`Wczytane. Znasz ${count(learned().length)}.`:'W telefonie są już nowsze postępy, więc apka nic nie zmieniła.');
 }
 function draw(){
+  if(app.contains(document.activeElement))document.activeElement.blur();
   if($('zoom').open)$('zoom').close();
   S=live[V]||null;app.innerHTML=S?learn():V==='words'?words():V==='drill'?drill():home();
   document.querySelectorAll('#menu [data-v]').forEach(b=>{if(!b.dataset.v)return;b.dataset.v===V?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
@@ -302,10 +371,10 @@ const go=v=>{
 };
 const leave=()=>{live[V]=null;S=null;typed='';draw();scrollTo(0,0)};
 const act={
-  start:()=>start(),menu(){$('minfo').textContent='';$('menu').showModal()},mclose:()=>$('menu').close(),backup,restore:()=>$('file').click(),later(){save('_later',{d:today()});draw()},extra:()=>start(5),test,practice,home:leave,quit:leave,tohome:()=>go('home'),next,close:()=>{open=null;draw();if(find.trim())search();scrollTo(0,back)},fclear(){find='';$('find').value='';search();$('find').focus()},zclose:()=>$('zoom').close(),
+  start:()=>start(),menu(){$('minfo').textContent='';$('menu').showModal()},mclose:()=>$('menu').close(),backup,restore:()=>$('file').click(),later(){save('_later',{d:today()});draw()},extra:()=>start(5),skip:()=>next(),again(){S.st='ask';S.msg='';typed='';draw();scrollTo(0,0)},test,practice,home:leave,quit:leave,tohome:()=>go('home'),next,close:()=>{open=null;draw();if(find.trim())search();scrollTo(0,back)},fclear(){find='';$('find').value='';search();$('find').focus()},zclose:()=>$('zoom').close(),
   known(){const id=S.q[S.i].id;save(id,{...rec(id),L:1,due:today()+1});S.q=S.q.filter((t,i)=>i<S.i||t.id!==id);S.good.push(id);S.i--;next()},
   hint(){S.hint=1;draw()},show(){S.st='show';draw()},said(){S.st='right';S.msg='';draw()},
-  check(){if(!typed.trim()){S.st='wrong';S.msg='Najpierw wpisz odpowiedź.';return draw()}const t=S.q[S.i],r=check(typed,t);S.st=r.ok?'right':'wrong';S.msg=r.msg||'';draw();if(r.ok&&t.ex)say(t.k==='recall'?W[t.id].en:sent(t)[0])},
+  check(){const b=S.q[S.i];if(b.k==='blocks'){if(!S.pick.length){S.st='wrong';S.msg='Dotknij słów po kolei, żeby ułożyć zdanie.';return paint()}const r=checkBlocks(b);S.st=r.ok?'right':'wrong';S.msg=r.msg||'';if(!r.ok)return paint();draw();scrollTo(0,0);if(b.ex)say(sent(b)[0]);return}if(!typed.trim()){S.st='wrong';S.msg='Najpierw wpisz odpowiedź.';return draw()}const t=S.q[S.i],r=check(typed,t);S.st=r.ok?'right':'wrong';S.msg=r.msg||'';draw();if(r.ok&&t.ex)say(t.k==='recall'?W[t.id].en:sent(t)[0])},
   ok(){finish(true);next()},no(){finish(false);next()},
   assoc(){save(open,{...rec(open),own:$('assoc').value.trim()});$('saved').textContent='Zapisane.'}
 };
@@ -315,6 +384,7 @@ document.addEventListener('click',e=>{
   if(e.target===$('zoom')||e.target===$('menu'))return e.target.close();
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.say)return void say(d.say,!!d.slow);
+  if(d.b!==undefined||d.u!==undefined){if(d.b!==undefined)S.pick.push(+d.b);else S.pick.splice(+d.u,1);S.st='ask';S.bad=-1;return paint()}
   if(d.th!==undefined)return zoom(b);
   if(d.v)return go(d.v);if(d.cat){cat=d.cat;return draw()}if(d.open){back=scrollY;open=d.open;draw();return scrollTo(0,0)}
   act[d.a]?.();
